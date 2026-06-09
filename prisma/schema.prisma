@@ -1,0 +1,154 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mongodb"
+}
+
+enum Role {
+  USER
+  MODERATOR
+  OFFICER
+  ADMIN
+}
+
+enum IssueStatus {
+  OPEN
+  ASSIGNED
+  IN_PROGRESS
+  RESOLVED
+  REJECTED
+  CLOSED
+}
+
+enum IssuePriority {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum MediaType {
+  IMAGE
+  VIDEO
+}
+
+model User {
+  id           String   @id @default(auto()) @map("_id") @db.ObjectId
+  email        String   @unique
+  password     String
+  name         String
+  phone        String?
+  avatar       String?
+  role         Role     @default(USER)
+  isActive     Boolean  @default(true)
+  refreshToken String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  deletedAt    DateTime?
+
+  issues         Issue[]        @relation("CreatedIssues")
+  assignedIssues Issue[]        @relation("AssignedIssues")
+  comments       Comment[]
+  supports       Support[]
+  notifications  Notification[]
+
+  @@map("users")
+}
+
+model Issue {
+  id           String        @id @default(auto()) @map("_id") @db.ObjectId
+  title        String
+  description  String
+  status       IssueStatus   @default(OPEN)
+  priority     IssuePriority @default(MEDIUM)
+  latitude     Float
+  longitude    Float
+  address      String?
+  rejectReason String?
+
+  creatorId    String        @db.ObjectId
+  creator      User          @relation("CreatedIssues", fields: [creatorId], references: [id])
+  assigneeId   String?       @db.ObjectId
+  assignee     User?         @relation("AssignedIssues", fields: [assigneeId], references: [id])
+
+  media        Media[]
+  comments     Comment[]
+  supports     Support[]
+
+  supportCount Int           @default(0)
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  deletedAt    DateTime?
+
+  @@index([creatorId])
+  @@index([assigneeId])
+  @@index([status])
+  @@index([latitude, longitude])
+  @@map("issues")
+}
+
+model Media {
+  id        String    @id @default(auto()) @map("_id") @db.ObjectId
+  url       String
+  type      MediaType
+  filename  String
+  size      Int
+  mimeType  String
+
+  issueId   String    @db.ObjectId
+  issue     Issue     @relation(fields: [issueId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime  @default(now())
+
+  @@index([issueId])
+  @@map("media")
+}
+
+model Comment {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  content   String
+
+  userId    String   @db.ObjectId
+  user      User     @relation(fields: [userId], references: [id])
+  issueId   String   @db.ObjectId
+  issue     Issue    @relation(fields: [issueId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  deletedAt DateTime?
+
+  @@index([issueId])
+  @@index([userId])
+  @@map("comments")
+}
+
+model Support {
+  id       String   @id @default(auto()) @map("_id") @db.ObjectId
+  userId   String   @db.ObjectId
+  user     User     @relation(fields: [userId], references: [id])
+  issueId  String   @db.ObjectId
+  issue    Issue    @relation(fields: [issueId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  @@unique([userId, issueId])
+  @@index([issueId])
+  @@map("supports")
+}
+
+model Notification {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  title     String
+  body      String
+  isRead    Boolean  @default(false)
+
+  userId    String   @db.ObjectId
+  user      User     @relation(fields: [userId], references: [id])
+
+  createdAt DateTime @default(now())
+
+  @@index([userId, isRead])
+  @@map("notifications")
+}
